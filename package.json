@@ -1,6 +1,6 @@
 {
   "name": "dsh-preset-dafeiyu",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "title": {
     "en": "Dafeiyu Agent Preset",
     "zh": "大肥鱼 Agent 预设"
@@ -11,11 +11,14 @@
   "exports": {
     ".": { "default": "./lib/index.js" },
     "./persona": { "default": "./lib/persona.js" },
+    "./identity": { "default": "./lib/identity.js" },
+    "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
     "lib",
+    "client.js",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
@@ -28,6 +31,14 @@
     "persona"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qiumingzhi2006-web/dsh-preset-dafeiyu.git"
+  },
+  "homepage": "https://github.com/qiumingzhi2006-web/dsh-preset-dafeiyu#readme",
+  "bugs": {
+    "url": "https://github.com/qiumingzhi2006-web/dsh-preset-dafeiyu/issues"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -39,6 +50,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
     },
     "engines": {
       "dsh": ">=0.2.0-rc.2 <0.3.0-0"
