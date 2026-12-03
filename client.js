@@ -51,6 +51,14 @@ window.__ModuleLoader__.load({
       likesHint: '喜欢什么、常聊什么话题',
       boundaries: '边界与规矩',
       boundariesHint: '不能说什么、怎么分段、身份判断、内部信息一律不说等硬规矩',
+      growthCard: '人格正文候补（她自己长出来的）',
+      growthHint: '这里不是写死的：是她这些天自己攒的说话习惯，接在“相处方式”后面生效。开关关掉，这段不再进人格，她也写不进新的。',
+      growthToggle: '启用候补',
+      growthOn: '生效中',
+      growthOff: '已停用',
+      growthEmpty: '还没长出来。她学到东西时会自己记一条，你不用手填。',
+      growthClear: '清空候补',
+      growthCleared: '已清空',
       personaPriority: '冲突时：身份卡片里的姓名 / 性别 / 主人 > 这段人格正文；聊天里她也会以身份卡片为准。',
       save: '保存',
       saving: '保存中…',
@@ -101,6 +109,14 @@ window.__ModuleLoader__.load({
       likesHint: 'What she likes and talks about',
       boundaries: 'Rules and boundaries',
       boundariesHint: 'What not to say, segmentation, identity checks, internal info',
+      growthCard: 'Persona growth supplement (self-learned)',
+      growthHint: 'Not written by hand: habits she has picked up over time, applied after the persona body. Turn it off and the block stops applying and she cannot add more.',
+      growthToggle: 'Enable supplement',
+      growthOn: 'Active',
+      growthOff: 'Paused',
+      growthEmpty: 'Nothing yet. She adds a line herself when she learns one.',
+      growthClear: 'Clear supplement',
+      growthCleared: 'Cleared',
       personaPriority: 'On conflict the identity card (name / gender / owner) wins over this body.',
       save: 'Save',
       saving: 'Saving…',
@@ -185,6 +201,7 @@ window.__ModuleLoader__.load({
       const [identity, setIdentity] = React.useState(null)
       const [persona, setPersona] = React.useState(null)
       const [personaMeta, setPersonaMeta] = React.useState({ overridden: false, updatedAt: '' })
+      const [growth, setGrowth] = React.useState({ enabled: true, entries: [] })
       const [status, setStatus] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [backendOk, setBackendOk] = React.useState(true)
@@ -200,12 +217,19 @@ window.__ModuleLoader__.load({
         Promise.all([
           request(IDENTITY_API, 'GET', '/config'),
           request(PERSONA_API, 'GET', '/config').catch(() => null),
+          request(PERSONA_API, 'GET', '/growth').catch(() => null),
         ])
-          .then(([identityData, personaData]) => {
+          .then(([identityData, personaData, growthData]) => {
             setIdentity(toObject(IDENTITY_FIELDS, identityData && identityData.identity))
             if (personaData && personaData.persona) {
               setPersona(toObject(PERSONA_FIELDS, personaData.persona))
               setPersonaMeta({ overridden: Boolean(personaData.overridden), updatedAt: String(personaData.updatedAt || '') })
+            }
+            if (growthData && growthData.growth) {
+              setGrowth({
+                enabled: growthData.growth.enabled !== false,
+                entries: Array.isArray(growthData.growth.entries) ? growthData.growth.entries : [],
+              })
             }
             setBackendOk(true)
             setStatus('')
@@ -249,6 +273,36 @@ window.__ModuleLoader__.load({
             if (personaData && personaData.persona) setPersona(toObject(PERSONA_FIELDS, personaData.persona))
             setPersonaMeta({ overridden: false, updatedAt: '' })
             setStatus(t('saved'))
+          })
+          .catch((error) => setStatus(t('failed').replace('{msg}', error.message)))
+          .finally(() => setBusy(false))
+      }
+
+      const toggleGrowth = (enabled) => {
+        setGrowth((cur) => ({ ...(cur || { enabled: true, entries: [] }), enabled }))
+        setBusy(true)
+        request(PERSONA_API, 'POST', '/growth', { enabled })
+          .then((data) => {
+            if (data && data.growth) {
+              setGrowth({
+                enabled: data.growth.enabled !== false,
+                entries: Array.isArray(data.growth.entries) ? data.growth.entries : [],
+              })
+            }
+            setStatus(t('saved'))
+          })
+          .catch((error) => setStatus(t('failed').replace('{msg}', error.message)))
+          .finally(() => setBusy(false))
+      }
+
+      const clearGrowth = () => {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function'
+          && !window.confirm('清空她攒下的全部候补？清掉就找不回来了。')) return
+        setBusy(true)
+        request(PERSONA_API, 'POST', '/growth/clear')
+          .then(() => {
+            setGrowth((cur) => ({ ...(cur || {}), entries: [] }))
+            setStatus(t('growthCleared'))
           })
           .catch((error) => setStatus(t('failed').replace('{msg}', error.message)))
           .finally(() => setBusy(false))
@@ -309,6 +363,31 @@ window.__ModuleLoader__.load({
           h('p', { className: 'dfyCardTitle' }, h('span', null, t('personaCard')), h('span', { className: 'dfyTag' }, personaTag)),
           personaRows,
           h('p', { className: 'dfyLead' }, t('personaPriority')),
+        ),
+        h('div', { className: 'dfyCard' },
+          h('p', { className: 'dfyCardTitle' },
+            h('span', null, t('growthCard')),
+            h('span', { className: 'dfyTag' }, growth.enabled ? t('growthOn') : t('growthOff')),
+          ),
+          h('p', { className: 'dfyLead' }, t('growthHint')),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' } },
+            h('input', {
+              type: 'checkbox',
+              checked: growth.enabled,
+              onChange: (event) => toggleGrowth(event.target.checked),
+            }),
+            h('span', null, t('growthToggle')),
+          ),
+          growth.entries.length
+            ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', lineHeight: '1.55', maxHeight: '200px', overflowY: 'auto', padding: '8px', borderRadius: '8px', border: '1px solid rgba(128,128,128,.2)' } },
+                growth.entries.slice().reverse().map((entry, index) => h('div', { key: String(index) }, '· ' + entry.text)),
+              )
+            : h('p', { className: 'dfyLead' }, t('growthEmpty')),
+          growth.entries.length
+            ? h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+                h('button', { className: 'dfyButton', onClick: clearGrowth, disabled: busy || !backendOk }, t('growthClear')),
+              )
+            : null,
         ),
         h('div', { className: 'dfyCard' },
           h('p', { className: 'dfyCardTitle' }, h('span', null, t('extraCard'))),
